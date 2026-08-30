@@ -2,6 +2,8 @@
 
 ![Qwen3.8-Flash-Next on 2x GB10](docs/hero.png)
 
+**Write-up:** [176B on two desktops: running Qwen3.8-Flash-Next across a pair of GB10s](https://superstatus.io/blog/176b-on-two-desktops-running-qwen3-8-flash-next-across-a-pair-of-gb10s/)
+
 Serving **`RadixArk/Qwen3.8-Flash-Next-NVFP4`** (~176B params, 6B active) as **one model across two
 GB10 boxes** (NVIDIA DGX Spark / ASUS Ascent GX10, SM121) with **SGLang tensor-parallel over a direct
 ConnectX-7 200 Gb RoCEv2 cable**.
@@ -245,4 +247,4 @@ upstream recipe and SGLang carry their own licences.
 
 ---
 
-*Cover art generated locally on an RTX 5090 with Ideogram 4 (NVFP4), and animated with SANA-WM — the same box that serves this stack's image and video routes.*
+*Cover art generated locally on an RTX 5090 with Ideogram 4 (NVFP4) and animated with SANA-WM ([`docs/hero.mp4`](docs/hero.mp4), 81 frames, 1280×704, 236 s) — the same box that serves this stack's image and video routes.*
