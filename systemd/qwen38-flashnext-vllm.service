@@ -1,0 +1,31 @@
+[Unit]
+# Qwen3.8-Flash-Next NVFP4 via vLLM, TP=2 across gx10-ae87 (rank 0, API on
+# :8888) + gx10-b0f4 (rank 1). Migrated off SGLang 2026-08-31: the SGLang
+# grammar path aborted ~20-80% of json_object requests (xgrammar rejecting an
+# out-of-vocab token the unmasked lm_head padding let the model sample), and
+# leaked unkillable zombie requests on client disconnect. Both are gone here.
+#
+# Head box only — start.sh brings the worker up over ssh. Deliberately no unit
+# on the worker: two units racing for the same GPUs is the hazard retired on
+# the SGLang deployment.
+Description=Qwen3.8-Flash-Next NVFP4 (vLLM TP=2 + EP + MTP3, ctx 262144)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=marcusbraun
+Group=marcusbraun
+# Cold boot loads 126GB across two nodes, autotunes FlashInfer and captures
+# CUDA graphs; the script's own gate gives up at 40 min, so systemd must not
+# shoot it first.
+TimeoutStartSec=2700
+ExecStart=/usr/local/bin/qwen38-flashnext-vllm-up.sh
+ExecStop=/bin/bash -c 'cd /home/marcusbraun/qwen38-flash-vllm && ./stop.sh'
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

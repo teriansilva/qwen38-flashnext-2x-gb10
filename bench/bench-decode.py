@@ -1,17 +1,30 @@
 #!/usr/bin/env python3
-"""Clean decode benchmark: idle server, 5 runs, full spread reported."""
-import json, statistics, time, urllib.request
+"""Clean decode benchmark: idle server, 5 runs, full spread reported.
 
-BASE = "http://10.0.0.11:8888/v1/chat/completions"
-MODEL = "Qwen3.8-Flash-Next-NVFP4"
+Override the target with env vars:
+    HOST=192.168.15.29 PORT=8888 MODEL=Qwen3.8-Flash-Next-NVFP4 ./bench-decode.py
+"""
+import json, os, statistics, time, urllib.request
+
+HOST = os.environ.get("HOST", "10.0.0.11")
+PORT = os.environ.get("PORT", "8888")
+BASE = f"http://{HOST}:{PORT}/v1/chat/completions"
+METRICS = f"http://{HOST}:{PORT}/metrics"
+MODEL = os.environ.get("MODEL", "Qwen3.8-Flash-Next-NVFP4")
+
+# vLLM and SGLang name the in-flight gauge differently. Trap #1 below only works
+# if we can actually read it, so accept either rather than silently returning -1
+# and benchmarking a busy server.
+RUNNING_KEYS = ("vllm:num_requests_running", "sglang:num_running_reqs")
 
 
 def running():
     try:
-        m = urllib.request.urlopen("http://10.0.0.11:8888/metrics", timeout=8).read().decode()
-        for l in m.splitlines():
-            if l.startswith("sglang:num_running_reqs"):
-                return float(l.rsplit(" ", 1)[1])
+        m = urllib.request.urlopen(METRICS, timeout=8).read().decode()
+        for key in RUNNING_KEYS:
+            for l in m.splitlines():
+                if l.startswith(key):
+                    return float(l.rsplit(" ", 1)[1])
     except Exception:
         pass
     return -1
@@ -40,8 +53,12 @@ def run(prompt, thinking, mx):
             if d.get("usage"):
                 usage = d["usage"]
             c = d.get("choices") or []
-            if c and ((c[0].get("delta") or {}).get("content")
-                      or (c[0].get("delta") or {}).get("reasoning_content")) and ttft is None:
+            # vLLM streams the reasoning trace as `reasoning`; SGLang uses
+            # `reasoning_content`. Checking only one silently scores every
+            # thinking run as 0 tok/s (TTFT never fires) and the case vanishes
+            # from the table instead of failing loudly.
+            if c and any((c[0].get("delta") or {}).get(k)
+                         for k in ("content", "reasoning_content", "reasoning")) and ttft is None:
                 ttft = time.perf_counter() - t0
     tot = time.perf_counter() - t0
     n = (usage or {}).get("completion_tokens", 0)
